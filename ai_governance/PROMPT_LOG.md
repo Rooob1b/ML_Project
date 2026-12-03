@@ -34,9 +34,12 @@ Task: Implement a modular, deterministic (RANDOM_SEED = 42) EDA and validation-a
 
 
 
+---
+
 
 
 Robin - 18/11/26 - Preprocessing and Baseline
+
 Act as a senior Machine Learning engineer working on the NASA Airfoil Self-Noise regression project (supervised regression, target: scaled_sound_pressure_level in dB).
 
 Create the script `src/02_preprocessing_and_baseline.py` following strict anti-leakage and reproducibility engineering standards.
@@ -84,9 +87,12 @@ Run `python src/02_preprocessing_and_baseline.py` to verify exit code 0 and conf
 
 
 
+---
+
 
 
 Robin - 18/11/26 - Week 1 Comprehension Guide: Project Scoping, Aeroacoustic Intuition & Anti-Leakage Framing
+
 Act as a Machine Learning mentor helping a pair of Aerospace & Defense engineering students (Robin Bonsigne & David Soares Amaral, ESILV ML Course MESIIN470226) understand and structure their **Week 1 Project Specification** (target length: 2–3 pages, worth 15% of the grade) on the **NASA Airfoil Self-Noise** dataset.
 
 ### Strict Scope & Operating Guardrails (Comprehension Mode — Week 1 Only)
@@ -118,9 +124,12 @@ End with **3 short "What-If" questions** a professor might ask during our Week 1
 
 
 
+---
+
 
 
 Robin - 25/11/26 - Model Development & Tuning
+
 Target file: `src/03_feature_engineering_and_modeling.py` (do not modify any other existing files).
 Context: Strictly follow `@PROJECT_GUIDELINES.md` and `@GEMINI.md`. Do NOT read `data/airfoil_self_noise.dat` raw into context; inspect it only through the Python script.
 
@@ -181,9 +190,12 @@ Select the top 3 distinct model families (with their best feature set from Secti
 
 
 
+---
+
 
 
 Robin - 28/11/26 - Week 2 Comprehension Guide: Pedagogical Walkthrough of EDA, Leakage & Baseline Trade-offs
+
 Act as a patient, pedagogical Machine Learning mentor helping me truly understand my project so I can write and orally defend my **Week 2 Deliverable (Data Preparation & Baseline)** on the NASA Airfoil Self-Noise dataset myself.
 
 ### Important Rules for How You Help Me
@@ -216,3 +228,77 @@ For each of the 6 topics below, explain: **(a) the intuition in plain words**, *
    - Why must we justify our baseline choice strictly using **5-fold `GroupKFold` CV** (`4.12 dB`) and treat the **Hold-Out Test RMSE** (`5.10 dB`) only as a locked sanity check?
 
 At the end of each section, give me a **2-bullet checklist of the key ideas** I must make sure to include when I draft that section.
+
+
+
+---
+
+
+
+Robin - 03/12/26 - ## Prompt — Step 4: Final Evaluation, Kriging Uncertainty, Ensembling & Interpretability
+
+Target file: `src/04_final_evaluation_and_interpretability.py` (do not modify any existing files).
+Context: Strictly follow `@PROJECT_GUIDELINES.md` and `@GEMINI.md`. Do NOT read `data/airfoil_self_noise.dat` raw into context; inspect it only through the Python script.
+
+Task: Build a modular, deterministic (`RANDOM_SEED = 42`), pure scikit-learn/scipy final modeling, out-of-syllabus probabilistic modeling (Kriging), leakage-free ensemble learning, single hold-out test evaluation, physical interpretability, and failure-mode analysis script for the NASA Airfoil Self-Noise dataset.
+
+### 0. Environment Stability & Reproducibility Guardrails
+- At the VERY TOP of the script (before importing numpy/scipy/sklearn), set `os.environ.setdefault("OMP_NUM_THREADS", "1")`, `os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")`, and `os.environ.setdefault("MKL_NUM_THREADS", "1")` to prevent the nested-parallelism hang observed in Step 3.
+- Print pinned versions of all imported core libraries (`numpy`, `pandas`, `scipy`, `scikit-learn`, `matplotlib`, `seaborn`, `statsmodels`, `joblib`, and `shap` if installed) so `requirements.txt` can be populated accurately.
+
+### 1. Reproducible Loading, Exact Split & Safe Champion Deserialization
+- Resolve paths dynamically from `Path(__file__).resolve().parents[1]` (must run cleanly from both repo root and `src/`).
+- Load `data/airfoil_self_noise.dat` with the exact 6-column schema and 106 aerodynamic configuration `groups` from Steps 1–3 (1,503 rows).
+- Replicate the EXACT hold-out split: `GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)` yielding 84 train groups (1,186 rows) and 22 hold-out test groups (317 rows), asserting `set(groups_train).isdisjoint(set(groups_test))`.
+- **Safe `joblib.load()` for `models/champion_pipeline.joblib`:** Dynamically load `AeroacousticFeatureEngineer` from `src/03_feature_engineering_and_modeling.py` using `importlib.util` and attach it to `sys.modules["__main__"]` before loading `models/champion_pipeline.joblib` and `models/champion_metadata.json`. Verify the loaded champion matches Step 3's 5-fold GroupKFold CV Val RMSE (`1.8382 dB` ± `0.005 dB`) on `X_train` before proceeding.
+- **CRITICAL GUARDRAIL:** Keep `X_test, y_test` strictly untouched throughout Sections 2, 3, and 4. All tuning, model comparison, and ensemble weight selection MUST happen strictly on `X_train, y_train` using `GroupKFold(n_splits=5)` with `groups=groups_train`.
+
+### 2. Smooth Non-Tree Learner Tuning on `X_train` (Diversification for Ensembling)
+- In Step 3, untuned `SVR_RBF` on Physics features achieved `2.3578 dB` with an overfit gap of only `0.4587 dB` (vs `1.66 dB` for tree ensembles).
+- Tune `Pipeline([("physics", AeroacousticFeatureEngineer()), ("scaler", StandardScaler()), ("model", SVR(kernel="rbf"))])` strictly on `X_train` via `RandomizedSearchCV(n_iter=30, random_state=42)` with `cv=GroupKFold(n_splits=5)`, `scoring="neg_root_mean_squared_error"`, `groups=groups_train`, searching over `C` in `[10.0, 30.0, 100.0, 300.0, 1000.0]`, `gamma` in `["scale", 0.01, 0.03, 0.05, 0.1, 0.2]`, and `epsilon` in `[0.05, 0.1, 0.2, 0.5]`.
+- Re-evaluate `SVR_RBF_Tuned` via 5-fold `GroupKFold` (`return_train_score=True`) and log its best hyperparameters and CV RMSE/MAE/R2/overfit gap.
+
+### 3. Out-of-Syllabus Probabilistic Model: Gaussian Process Regressor (Kriging)
+- Implement a physics-informed Kriging surrogate inside a `Pipeline`:
+  - `AeroacousticFeatureEngineer()` -> `StandardScaler()` -> `GaussianProcessRegressor`
+  - Composite ARD kernel: `ConstantKernel(1.0, (1e-2, 1e3)) * Matern(length_scale=np.ones(12), length_scale_bounds=(1e-2, 1e5), nu=2.5) + WhiteKernel(noise_level=0.5, noise_level_bounds=(1e-4, 1e2))`
+  - Settings: `normalize_y=True`, `alpha=1e-6`, `n_restarts_optimizer=3`, `random_state=42`.
+- Evaluate `GPR_MaternARD` strictly on `X_train` via 5-fold `GroupKFold` (manual fold loop so we record CV Train RMSE, CV Val RMSE ± SD, CV Val MAE, CV Val R2, AND **CV 95% Prediction Interval Empirical Coverage** using `return_std=True`).
+- Fit `GPR_MaternARD` on full `X_train, y_train` and extract its learned **ARD length scales** (12 physics features) + noise level (`WhiteKernel`) for physical sensitivity analysis (smaller length scale = stronger physical sensitivity).
+
+### 4. Leakage-Free Heterogeneous Ensemble Learning (Strictly on `X_train`)
+- Combine 4 genuinely distinct model families on the 12 Physics features:
+  1. `HistGradientBoosting_Tuned`: exact best params from `models/champion_metadata.json` (`l2_regularization=0.0, learning_rate=0.08, max_bins=128, max_depth=6, max_iter=500, max_leaf_nodes=63, min_samples_leaf=5, random_state=42`).
+  2. `ExtraTrees_Tuned`: exact best params from `report/tables/tuned_models_cv.csv` (`n_estimators=200, ccp_alpha=0.001, max_depth=None, max_features=1.0, min_samples_leaf=1, min_samples_split=3, random_state=42, n_jobs=1`).
+  3. `SVR_RBF_Tuned`: best pipeline from Section 2.
+  4. `GPR_MaternARD`: Kriging pipeline from Section 3.
+- **CRITICAL ANTI-LEAKAGE & ANTI-CRASH DESIGN:** Do NOT pass a precomputed full-dataset split list into `StackingRegressor` inside `cross_validate` (which causes index mismatch errors or silent group leakage). Instead:
+  - Generate strict 5-fold `GroupKFold` out-of-fold (OOF) predictions on `X_train` for all 4 base pipelines (guaranteeing 0% group overlap between base training and OOF predictions).
+  - Evaluate two meta-learners strictly out-of-group using the SAME 5-fold `GroupKFold` splits on the OOF prediction matrix (meta-weights are fit on 4 folds and scored on the held-out 5th fold):
+    1. `Stacking_Ridge`: `RidgeCV(alphas=np.logspace(-3, 3, 25))`
+    2. `Ensemble_ConvexBlend`: non-negative convex weights (`w_i >= 0`, `sum(w_i) == 1`) minimizing RMSE via `scipy.optimize.minimize(..., method="SLSQP")`.
+- Export the complete `X_train` 5-fold GroupKFold comparison (4 base models + `Stacking_Ridge` + `Ensemble_ConvexBlend`, plus learned full-train meta-weights) to `report/tables/step4_cv_comparison.csv`.
+- Select the single best final model strictly by lowest `GroupKFold` CV Val RMSE on `X_train`. Fit all base models + meta-learners on full `X_train, y_train` and save the winning final predictor cleanly to `models/final_best_model.joblib`.
+
+### 5. Single Hold-Out Test Unlock (`X_test`, 22 Unseen Airfoil Groups / 317 Rows)
+- Evaluate all final candidates ONCE on untouched `X_test, y_test`: `HistGradientBoosting_Tuned`, `ExtraTrees_Tuned`, `SVR_RBF_Tuned`, `GPR_MaternARD`, `Stacking_Ridge`, and `Ensemble_ConvexBlend`.
+- Reload Step 2 baseline hold-out metrics (`Dummy_Mean`, `OLS_Raw`, `DecisionTree_Regularized`, `DecisionTree_Unconstrained`) from `report/tables/baseline_results.csv` to build one unified end-to-end leaderboard.
+- For every model report: `Test RMSE`, `Test MAE`, `Test R2`, `Max Abs Error (dB)`, `% RMSE reduction vs OLS_Raw`, and `% RMSE reduction vs DecisionTree_Regularized`.
+- **Cluster-Bootstrap Significance Test (`n_bootstrap=2000`, `random_state=42`):** Resample over the **22 test airfoil groups** (whole aerodynamic configurations with replacement, NOT row-wise) to compute 95% confidence intervals on Test RMSE for all 6 Step 4 models, plus a paired two-sided bootstrap p-value testing whether the best final model significantly outperforms the Step 3 Champion (`HistGradientBoosting_Tuned`).
+- **GPR Uncertainty Calibration on `X_test`:** Compute 68% PI empirical coverage (`±1σ`), 95% PI empirical coverage (`±1.96σ`), mean 95% PI width (dB), and Spearman correlation between `|y_test - y_pred_gpr|` and `y_std_gpr`.
+- Export `report/tables/final_test_evaluation.csv` and `report/tables/gpr_uncertainty_and_ard.csv`.
+
+### 6. Physical Interpretability & Failure Mode Analysis (On `X_test`)
+- **Permutation Importance:** Compute `permutation_importance` (`n_repeats=30`, `scoring="neg_root_mean_squared_error"`, `random_state=42`) on the 5 raw inputs for the winning final model, AND on the 12 physics features for `HistGradientBoosting_Tuned` (permuting the transformed matrix before the estimator). If `shap` is installed (`try/except ImportError`), also log mean `|TreeSHAP|` values for `HistGradientBoosting_Tuned`; otherwise skip gracefully. Export to `report/tables/permutation_importance.csv`.
+- **Residual Diagnostics (Winning Final Model on `X_test`):** Run Shapiro-Wilk normality test, report residual mean (bias), std, skewness, and Spearman correlation of `|residual|` vs `y_pred` and vs `frequency` (heteroscedasticity check).
+- **Per-Group Failure Mode Analysis:** Compute RMSE and MAE per unseen test airfoil configuration (all 22 groups, sorted from worst to best RMSE) with `angle_of_attack`, `chord_length`, `free_stream_velocity`, `suction_side_displacement_thickness`, `n_freq_points`, `group_rmse`, `group_mae`, and `mean_signed_error`. Print the top 5 worst-predicted and top 5 best-predicted configurations and export all 22 rows to `report/tables/worst_test_configurations.csv`.
+
+### 7. Publication-Ready Figures (saved to `report/figures/`, 300 DPI, `plt.close()` after save, no `plt.show()`)
+1. `10_final_model_progression.png`: Horizontal bar chart showing Test RMSE progression across the entire project (`Dummy_Mean` -> `OLS_Raw` -> `DecisionTree_Regularized` -> `SVR_RBF_Tuned` -> `ExtraTrees_Tuned` -> `HistGradientBoosting_Tuned` -> `GPR_MaternARD` -> `Stacking_Ridge` -> `Ensemble_ConvexBlend`), with 95% cluster-bootstrap error bars on Step 4 models and direct RMSE annotations.
+2. `11_gpr_uncertainty_spectra.png`: 2x2 grid of acoustic spectra (SPL in dB vs `log10(frequency)`) for 4 unseen test airfoil configurations (the 2 lowest-RMSE and 2 highest-RMSE test groups) plotting ground truth points, best final model prediction, GPR mean prediction, and shaded GPR 95% prediction interval (`±1.96σ`), titled with each group's physical parameters (`α`, `c`, `U∞`, `δ*`).
+3. `12_physical_interpretability.png`: Two-panel figure — (Left) Top 10 physics feature Permutation Importance (mean ± SD RMSE increase in dB); (Right) Partial Dependence + ICE curves (`PartialDependenceDisplay` or manual PD/ICE grid) for the 2 strongest physical drivers (`log10_frequency` and `suction_side_displacement_thickness` or `strouhal_thickness`).
+4. `13_final_residual_diagnostics.png`: Two-panel diagnostic plot on `X_test` for the winning final model — (Left) Actual vs Predicted SPL with `y=x` identity line and `R² / RMSE / MAE` box; (Right) Residuals vs `log10(frequency)` colored by `angle_of_attack` with `y=0` reference line to reveal regime-specific error patterns.
+
+### 8. Verification & Code Quality
+- Decompose into clean, typed functions with concise docstrings under `if __name__ == "__main__":`.
+- Run `python src/04_final_evaluation_and_interpretability.py` from both repo root and `src/` to verify exit code 0, deterministic outputs, and confirm all 5 CSVs, `models/final_best_model.joblib`, and 4 PNGs are generated cleanly.
