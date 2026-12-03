@@ -79,3 +79,64 @@ Also run a brief leakage-contrast check on `OLS_LogScaled` and `DecisionTree_Reg
    - `06_baseline_residuals.png`: Side-by-side diagnostic plot (Predicted vs Actual dB, and Residuals vs Predicted dB) on the hold-out test set for the best linear baseline (`Ridge_LogScaled`) vs `DecisionTree_Regularized`.
 
 Run `python src/02_preprocessing_and_baseline.py` to verify exit code 0 and confirm all tables and figures are created cleanly.
+
+
+
+Robin - 25/11/26 - Model Development & Tuning
+Target file: `src/03_feature_engineering_and_modeling.py` (do not modify any other existing files).
+Context: Strictly follow `@PROJECT_GUIDELINES.md` and `@GEMINI.md`. Do NOT read `data/airfoil_self_noise.dat` raw into context; inspect it only through the Python script.
+
+Task: Build a modular, deterministic (`RANDOM_SEED = 42`) feature engineering, model benchmarking, feature selection, and hyperparameter tuning script for the NASA Airfoil Self-Noise regression dataset.
+
+### 1. Strict Anti-Leakage & Split Consistency
+- Resolve paths dynamically from `Path(__file__).resolve().parents[1]` (must run cleanly from repo root or `src/`).
+- Load `data/airfoil_self_noise.dat` with the exact 6-column schema and 106 aerodynamic configuration `groups` from Steps 1–2 (retain all 1,503 rows).
+- Replicate the EXACT hold-out split from Step 2: `GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)` on `(X, y, groups)` and assert `set(groups_train).isdisjoint(set(groups_test))`.
+- **CRITICAL GUARDRAIL:** Do NOT evaluate, tune, or select models on `X_test, y_test` in this script. Keep `X_test, y_test` strictly locked for Step 4 (`04_final_evaluation_and_interpretability.py`). All benchmarking, ablation, feature selection, and tuning MUST run strictly on `X_train, y_train` using `GroupKFold(n_splits=5)` with `groups=groups_train`.
+
+### 2. Physics-Informed Feature Engineering (Inside Pipeline)
+Implement a custom stateless sklearn transformer `AeroacousticFeatureEngineer(BaseEstimator, TransformerMixin)` (no fitting on data, safe inside any Pipeline) that keeps the 5 raw features and adds physically grounded aeroacoustic features (directly fixing Step 2's ineffective `log1p` on small-scale features):
+- `log10_frequency`: `np.log10(frequency)` (strictly > 0)
+- `log10_displacement_thickness`: `np.log10(suction_side_displacement_thickness)` (strictly > 0)
+- `strouhal_chord`: `(frequency * chord_length) / free_stream_velocity`
+- `strouhal_thickness`: `(frequency * suction_side_displacement_thickness) / free_stream_velocity`
+- `log10_strouhal_thickness`: `np.log10(strouhal_thickness)`
+- `thickness_to_chord_ratio`: `suction_side_displacement_thickness / chord_length`
+- `reynolds_proxy`: `free_stream_velocity * chord_length`
+
+Provide `get_feature_names_out()` cleanly so feature names stay traceable.
+
+### 3. Multi-Family Benchmark & Ablation Study (Raw vs Physics Features)
+Evaluate the following diverse model families on `X_train` via 5-fold `GroupKFold` (`RMSE`, `MAE`, `R2`, with `return_train_score=True`), testing BOTH `Raw (5 features)` and `Physics (12 features)` for each family:
+- Scaling-sensitive models (MUST include `StandardScaler()` inside the `Pipeline`):
+  1. `Poly2_Ridge`: `PolynomialFeatures(degree=2, include_bias=False)` + `StandardScaler()` + `Ridge(alpha=10.0, random_state=42)`
+  2. `SVR_RBF`: `StandardScaler()` + `SVR(kernel="rbf", C=10.0, epsilon=0.1)`
+  3. `KNN`: `StandardScaler()` + `KNeighborsRegressor(n_neighbors=5, weights="distance")`
+  4. `MLP`: `StandardScaler()` + `MLPRegressor(hidden_layer_sizes=(64, 32), max_iter=1000, early_stopping=True, random_state=42)`
+- Tree-based ensembles (no scaler needed):
+  5. `RandomForest`: `RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=-1)`
+  6. `ExtraTrees`: `ExtraTreesRegressor(n_estimators=200, random_state=42, n_jobs=-1)`
+  7. `GradientBoosting`: `GradientBoostingRegressor(random_state=42)`
+  8. `HistGradientBoosting`: `HistGradientBoostingRegressor(random_state=42)`
+- Optionally include `XGBRegressor` / `LGBMRegressor` ONLY if already installed in the Python environment (use clean `try/except ImportError` fallback; do NOT fail if absent).
+
+Print a clear ablation table comparing Raw vs Physics CV Val RMSE for every family and export all results (`model`, `feature_set`, `cv_train_rmse`, `cv_val_rmse`, `cv_val_rmse_std`, `cv_val_mae`, `cv_val_r2`, `overfit_gap_rmse`) to `report/tables/model_benchmark_cv.csv`.
+
+### 4. Leakage-Free Feature Selection Check (Inside CV)
+Using the best-performing tree ensemble family on the Physics feature set, run an inside-CV feature selection diagnostic (e.g., `RFECV` with `GroupKFold(n_splits=5)` passed via `groups=groups_train`, scoring `neg_root_mean_squared_error`) to verify whether pruning redundant engineered features improves or preserves out-of-group CV RMSE. Log the selected feature subset and its CV RMSE vs the full 12-feature set.
+
+### 5. Group-Aware Hyperparameter Tuning (Top 3 Distinct Families)
+Select the top 3 distinct model families (with their best feature set from Section 3) and tune each using `RandomizedSearchCV` (`n_iter=25`, `cv=GroupKFold(n_splits=5)`, `scoring="neg_root_mean_squared_error"`, `refit=True`, `random_state=42`, `n_jobs=-1`, passing `groups=groups_train` to `.fit()`):
+- Include meaningful regularization hyperparameters for each family (e.g., `max_depth`, `min_samples_leaf`, `learning_rate`, `l2_regularization` / `C` / `gamma` / `alpha` depending on selected families) to actively control the bias-variance trade-off.
+- Re-evaluate each tuned best estimator with `cross_validate(..., cv=GroupKFold(5), groups=groups_train, return_train_score=True)` to report exact CV Train RMSE, CV Val RMSE (± SD), CV Val MAE, CV Val R2, and Overfit Gap.
+- Export tuned summary (including best params JSON/string) to `report/tables/tuned_models_cv.csv`.
+- Fit the single best champion pipeline (lowest CV Val RMSE) on full `X_train, y_train` and persist it to `models/champion_pipeline.joblib` (create `models/` automatically) along with a small `models/champion_metadata.json` recording feature set, CV metrics, and best hyperparameters.
+
+### 6. Publication-Ready Figures (saved to `report/figures/`, 300 DPI, `plt.close()` after save)
+1. `07_model_comparison_raw_vs_physics.png`: Grouped horizontal bar chart comparing 5-fold GroupKFold CV Val RMSE (±1 SD) of all model families on Raw vs Physics features, with a dashed vertical reference line showing Step 2's best regularized baseline (`DecisionTree_Regularized`, 4.12 dB) and best linear baseline (`OLS_Raw`, 4.81 dB).
+2. `08_tuned_models_bias_variance.png`: Grouped horizontal bar chart comparing CV Train RMSE vs CV Val RMSE (±1 SD) for the 3 tuned top models alongside Step 2's `DecisionTree_Unconstrained` and `OLS_Raw` to clearly show bias-variance progress.
+3. `09_learning_curve_champion.png`: Group-aware learning curve (`sklearn.model_selection.learning_curve` with `cv=GroupKFold(n_splits=5)` and `groups=groups_train`) of the champion pipeline showing Train vs Validation RMSE (±1 SD) as training sample size increases.
+
+### 7. Verification & Code Quality
+- Decompose into clean, typed functions with concise docstrings under `if __name__ == "__main__":`.
+- Run `python src/03_feature_engineering_and_modeling.py` from both the repo root and `src/` to verify exit code 0 and confirm all CSVs, joblib/json artifacts, and 3 PNG figures are generated cleanly.

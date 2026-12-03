@@ -27,9 +27,9 @@
 
 ---
 
-## Entry 4 — [To be completed in Step 3 / Modeling & Tuning]
-- **Author:** Robin
-- **File / Version:** `src/03_...` (v1.0 -> v1.1)
-- **Error Detected:** [Describe the statistical or ML bug caught in Step 3]
-- **Root Cause:** [Explain why the AI produced this error]
-- **Correction Applied:** [Describe the code fix and verification]
+## Entry 4 — Sequential Block-Order Bias in Learning Curve Evaluation
+- **Author:** David
+- **File / Version:** `src/03_feature_engineering_and_modeling.py` (v1.0 -> v1.1)
+- **Error Detected:** Calling `sklearn.model_selection.learning_curve()` with its default `shuffle=False` severely inflated validation RMSE on small training subsets (6.286 dB instead of 3.669 dB at `n = 189`), distorting the bias-variance diagnosis.
+- **Root Cause:** Rows in `airfoil_self_noise.dat` are ordered sequentially by experimental blocks (starting with `angle_of_attack = 0.0 deg`, `chord_length = 0.3048 m`). Taking unshuffled prefixes forces the model to train on a narrow subset of airfoil regimes, creating artificial distribution shift rather than measuring true sample-size effects.
+- **Correction Applied:** Enabled `shuffle=True` with `random_state=42` inside `learning_curve()` while keeping `cv=GroupKFold(n_splits=5)` and `groups=groups_train` so validation aerodynamic configurations remain strictly disjoint (0.00% leakage).
