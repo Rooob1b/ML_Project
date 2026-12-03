@@ -1,0 +1,21 @@
+record_type,name,value,secondary_value,detail
+ard_length_scale,chord_length,0.716531961666573,1.3956111569316632,sensitivity_rank=1
+ard_length_scale,log10_frequency,0.8910110568158673,1.1223205282924518,sensitivity_rank=2
+ard_length_scale,log10_displacement_thickness,0.9237631671650963,1.0825285479489988,sensitivity_rank=3
+ard_length_scale,log10_strouhal_thickness,1.1105279366923193,0.9004726193367777,sensitivity_rank=4
+ard_length_scale,thickness_to_chord_ratio,2.192335960697859,0.4561344693181434,sensitivity_rank=5
+ard_length_scale,free_stream_velocity,3.9427158289687267,0.2536322787081422,sensitivity_rank=6
+ard_length_scale,frequency,5.70362032959008,0.17532723817748758,sensitivity_rank=7
+ard_length_scale,angle_of_attack,379.7456079528445,0.0026333418453234,sensitivity_rank=8
+ard_length_scale,strouhal_chord,714.8562570820593,0.0013988826286306236,sensitivity_rank=9
+ard_length_scale,suction_side_displacement_thickness,778.275643485441,0.0012848918096955795,sensitivity_rank=10
+ard_length_scale,reynolds_proxy,1799.0995007160795,0.0005558336265459353,sensitivity_rank=11
+ard_length_scale,strouhal_thickness,3339.9357802582135,0.0002994069544423064,sensitivity_rank=12
+kernel_hyperparameter,constant_kernel_variance,0.8972363428557676,,Signal variance of Matern 5/2 ARD kernel
+kernel_hyperparameter,white_kernel_noise_level,0.0050407775564499215,,Aleatoric observation noise variance (dB^2)
+cv_calibration,cv_pi95_empirical_coverage,0.9078354658714,0.03961633700338098,5-fold GroupKFold mean +/- SD coverage on X_train
+test_calibration,test_pi68_empirical_coverage,0.5678233438485805,0.6827,Nominal 68.3% coverage (+/- 1.00 sigma) on X_test
+test_calibration,test_pi95_empirical_coverage,0.832807570977918,0.95,Nominal 95.0% coverage (+/- 1.96 sigma) on X_test
+test_calibration,test_mean_pi95_width_db,6.835098005267849,,Mean 2 * 1.96 * sigma width in dB on X_test
+test_calibration,test_spearman_abs_err_vs_std,0.590946967442414,3.122033899541807e-31,secondary_value=two-sided p-value
+significance_test,cluster_bootstrap_p_Stacking_Ridge_vs_HGB,0.66,2000.0,Paired two-sided cluster bootstrap over 22 test groups
