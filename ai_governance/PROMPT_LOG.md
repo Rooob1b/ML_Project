@@ -1,4 +1,4 @@
-Robin - 25/11/26 - Exploration of data
+Robin - 18/11/26 - Exploration of data
 
 Target file: src/01_eda_and_validation_setup.py (do not modify any other files).
 Context: Strictly follow @PROJECT_GUIDELINES.md and @GEMINI.md. Do NOT read data/airfoil_self_noise.dat raw into context; inspect it only through the Python script.
@@ -36,7 +36,7 @@ Task: Implement a modular, deterministic (RANDOM_SEED = 42) EDA and validation-a
 
 
 
-Robin - 25/11/26 - Preprocessing and Baseline
+Robin - 18/11/26 - Preprocessing and Baseline
 Act as a senior Machine Learning engineer working on the NASA Airfoil Self-Noise regression project (supervised regression, target: scaled_sound_pressure_level in dB).
 
 Create the script `src/02_preprocessing_and_baseline.py` following strict anti-leakage and reproducibility engineering standards.
@@ -81,6 +81,40 @@ Also run a brief leakage-contrast check on `OLS_LogScaled` and `DecisionTree_Reg
    - `06_baseline_residuals.png`: Side-by-side diagnostic plot (Predicted vs Actual dB, and Residuals vs Predicted dB) on the hold-out test set for the best linear baseline (`Ridge_LogScaled`) vs `DecisionTree_Regularized`.
 
 Run `python src/02_preprocessing_and_baseline.py` to verify exit code 0 and confirm all tables and figures are created cleanly.
+
+
+
+
+
+Robin - 18/11/26 - Week 1 Comprehension Guide: Project Scoping, Aeroacoustic Intuition & Anti-Leakage Framing
+Act as a Machine Learning mentor helping a pair of Aerospace & Defense engineering students (Robin Bonsigne & David Soares Amaral, ESILV ML Course MESIIN470226) understand and structure their **Week 1 Project Specification** (target length: 2–3 pages, worth 15% of the grade) on the **NASA Airfoil Self-Noise** dataset.
+
+### Strict Scope & Operating Guardrails (Comprehension Mode — Week 1 Only)
+- **Pedagogical Role Only:** Do NOT write Python scripts, generate figures, or read raw data files into context. Explain every concept in clear, accessible, non-jargon language so I can write the document in my own words and defend every choice orally.
+- **Stay Strictly Within Week 1:** Follow `@PROJECT_GUIDELINES.md`. Do NOT run Week 2 EDA/baseline benchmarks or propose Week 3 feature engineering (no Strouhal/Reynolds formulas, no hyperparameter tuning, no ensemble/deep models). Focus exclusively on **Project Definition, Problem Formalization, Dataset Suitability, Baseline Strategy, and Evaluation Framing**.
+- **Language:** Respond in English (mandatory for all project deliverables).
+
+### Walkthrough Required (Organized Across the Week 1 Specification Sections)
+Walk me through the reasoning, intuition, and exact technical framing for each section I need to write:
+
+1. **Context, Business Motivation & Aerospace Relevance:**
+   - Explain clearly why airfoil self-noise on a NACA 0012 blade matters in aerospace engineering (approach/landing noise, rotorcraft, drones) and why an ML surrogate model adds value compared to costly wind-tunnel campaigns or high-fidelity CFD simulations.
+2. **Problem Formalization (Supervised Tabular Regression):**
+   - Explain in plain terms how this physical problem maps to a supervised regression task ($\mathbf{x} \in \mathbb{R}^5 \rightarrow y \in \mathbb{R}$), distinguishing continuous inputs from the target (`scaled_sound_pressure_level` in dB) and clarifying why classification/imbalanced-data techniques (like SMOTE) do not apply here.
+3. **Dataset Description & Physical Intuition of the 6 Variables:**
+   - Summarize the UCI ML Repository / NASA (Brooks, Pope, and Marcolini, 1989) dataset (1,503 instances, 6 continuous numerical columns, 0 missing values).
+   - Give me a simple, intuitive physical explanation of what each of the 5 features (`frequency` [Hz], `angle_of_attack` [°], `chord_length` [m], `free_stream_velocity` [m/s], `suction_side_displacement_thickness` [m]) represents physically on a wing and how each intuitively affects noise generation.
+4. **Early Methodological Risk Identification (Experimental Grouping & Data Leakage):**
+   - Explain why the dataset is NOT 1,503 independent measurements, but frequency sweeps recorded across discrete wind-tunnel aerodynamic setups.
+   - Give me a concrete analogy explaining what **data leakage** would look like if we used a naive random train/test split here, and how planning a group-aware split in Week 2 protects generalization.
+5. **Initial Baseline & Evaluation Strategy (Metrics & Reference Models):**
+   - Explain *why* a simple, reproducible baseline (e.g., mean predictor, linear regression, or a simple decision tree) must be defined before trying complex algorithms.
+   - Compare the intuition behind **RMSE**, **MAE**, and **$R^2$** in decibels (dB) so I can justify why all three are complementary in our evaluation plan.
+6. **4-Week Work Plan & Module Ownership (`CONTRIBUTIONS.md`):**
+   - Propose a realistic 4-week milestone breakdown and a clean split of pipeline ownership between two teammates so each student can independently defend their code during the 3-minute oral check.
+
+### Oral Defense Check ("What-If" Questions)
+End with **3 short "What-If" questions** a professor might ask during our Week 1/final defense (e.g., on dataset suitability, leakage risk, or metric choice) along with concise, model answers.
 
 
 
