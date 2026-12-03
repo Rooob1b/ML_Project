@@ -34,6 +34,8 @@ Task: Implement a modular, deterministic (RANDOM_SEED = 42) EDA and validation-a
 
 
 
+
+
 Robin - 25/11/26 - Preprocessing and Baseline
 Act as a senior Machine Learning engineer working on the NASA Airfoil Self-Noise regression project (supervised regression, target: scaled_sound_pressure_level in dB).
 
@@ -79,6 +81,8 @@ Also run a brief leakage-contrast check on `OLS_LogScaled` and `DecisionTree_Reg
    - `06_baseline_residuals.png`: Side-by-side diagnostic plot (Predicted vs Actual dB, and Residuals vs Predicted dB) on the hold-out test set for the best linear baseline (`Ridge_LogScaled`) vs `DecisionTree_Regularized`.
 
 Run `python src/02_preprocessing_and_baseline.py` to verify exit code 0 and confirm all tables and figures are created cleanly.
+
+
 
 
 
@@ -140,3 +144,41 @@ Select the top 3 distinct model families (with their best feature set from Secti
 ### 7. Verification & Code Quality
 - Decompose into clean, typed functions with concise docstrings under `if __name__ == "__main__":`.
 - Run `python src/03_feature_engineering_and_modeling.py` from both the repo root and `src/` to verify exit code 0 and confirm all CSVs, joblib/json artifacts, and 3 PNG figures are generated cleanly.
+
+
+
+
+
+Robin - 28/11/26 - Week 2 Comprehension Guide: Pedagogical Walkthrough of EDA, Leakage & Baseline Trade-offs
+Act as a patient, pedagogical Machine Learning mentor helping me truly understand my project so I can write and orally defend my **Week 2 Deliverable (Data Preparation & Baseline)** on the NASA Airfoil Self-Noise dataset myself.
+
+### Important Rules for How You Help Me
+- **Do NOT write the report for me** and do NOT dump ready-to-paste paragraphs. Explain the concepts, the intuition behind the numbers, and what each graph actually proves so I can write the document in my own words.
+- **Stay strictly in Week 2 scope:** Only discuss data understanding, EDA, anti-leakage splitting, preprocessing checks, and simple baselines. Do NOT bring up Week 3 topics (no Strouhal/Reynolds feature engineering, no hyperparameter tuning, no Random Forest / Gradient Boosting).
+- **Language:** Explain everything to me in **clear, everyday French** (avoid unnecessary academic jargon), while keeping the exact English variable/model names and technical terms in parentheses so I know how to write them in my English report.
+- **Ground every explanation in my actual repo:** Inspect `data/airfoil_self_noise.dat`, `src/01_eda_and_validation_setup.py`, `src/02_preprocessing_and_baseline.py`, and the generated tables/figures to reference my real numbers.
+
+### Walk Me Through the 6 Parts of My Week 2 Document
+For each of the 6 topics below, explain: **(a) the intuition in plain words**, **(b) what my exact numbers/plots prove**, and **(c) 1 typical "What-If" oral defense question** with how to answer it simply:
+
+1. **Dataset & Anti-Leakage Structure:**
+   - Why do the 1,503 rows actually come from 106 unique wind-tunnel test setups?
+   - Intuitively, why would a random train/test split "cheat" (~9.6% optimistic bias), and how does `GroupShuffleSplit` (84 train setups / 22 test setups) solve this?
+2. **Univariate Distributions & Outliers:**
+   - What does right-skewness (`frequency = 2.14`, `suction_side_displacement_thickness = 1.70`) mean visually?
+   - Why do `chord_length` and `free_stream_velocity` look like isolated vertical bars instead of smooth curves?
+   - Why do we keep 100% of the outliers flagged by the `1.5 × IQR` rule instead of deleting them?
+3. **Bivariate Relationships & Acoustic Spectra:**
+   - Why did we run Shapiro-Wilk ($p < 0.05$) and choose **Spearman correlation** + **Mutual Information** instead of standard Pearson correlation?
+   - How do I read the acoustic spectra plot (`scaled_sound_pressure_level` vs `frequency`): why is `frequency` the #1 driver even though its Spearman score is only `-0.34`, and what happens around 800–1,500 Hz?
+4. **Multicollinearity & VIF:**
+   - Physically, why are `angle_of_attack` and `suction_side_displacement_thickness` strongly correlated ($\rho = +0.88$)?
+   - In simple words, what is **VIF** (`3.44` and `2.53`), and why does being below `5` justify keeping all 5 variables without dropping any?
+5. **Feature Assessment & the `log1p` Surprise:**
+   - Why did `np.log1p` fail to unskew `suction_side_displacement_thickness` (`0.0004` to `0.058 m`)?
+   - Why did taking the log of `frequency` hurt linear regression (`OLS_LogScaled` worse than `OLS_Raw`)?
+6. **Baseline Model Selection (`GroupKFold`):**
+   - How do the 6 models illustrate the **bias-variance trade-off** (`Dummy_Mean` vs `OLS_Raw` vs `DecisionTree_Unconstrained` at `0.00 dB` train error vs `DecisionTree_Regularized` at `4.12 dB` CV)?
+   - Why must we justify our baseline choice strictly using **5-fold `GroupKFold` CV** (`4.12 dB`) and treat the **Hold-Out Test RMSE** (`5.10 dB`) only as a locked sanity check?
+
+At the end of each section, give me a **2-bullet checklist of the key ideas** I must make sure to include when I draft that section.
