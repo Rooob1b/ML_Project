@@ -235,7 +235,7 @@ At the end of each section, give me a **2-bullet checklist of the key ideas** I 
 
 
 
-Robin - 03/12/26 - ## Prompt — Step 4: Final Evaluation, Kriging Uncertainty, Ensembling & Interpretability
+Robin - 03/12/26 - Step 4: Final Evaluation, Kriging Uncertainty, Ensembling & Interpretability
 
 Target file: `src/04_final_evaluation_and_interpretability.py` (do not modify any existing files).
 Context: Strictly follow `@PROJECT_GUIDELINES.md` and `@GEMINI.md`. Do NOT read `data/airfoil_self_noise.dat` raw into context; inspect it only through the Python script.
@@ -302,3 +302,47 @@ Task: Build a modular, deterministic (`RANDOM_SEED = 42`), pure scikit-learn/sci
 ### 8. Verification & Code Quality
 - Decompose into clean, typed functions with concise docstrings under `if __name__ == "__main__":`.
 - Run `python src/04_final_evaluation_and_interpretability.py` from both repo root and `src/` to verify exit code 0, deterministic outputs, and confirm all 5 CSVs, `models/final_best_model.joblib`, and 4 PNGs are generated cleanly.
+
+
+
+---
+
+
+
+Robin - 05/12/26 - Week 3 Comprehension Guide: Model Development, Feature Engineering & Baseline Comparison
+
+Act as a patient, pedagogical Machine Learning mentor helping me truly understand my project so I can write and orally defend my **Week 3 Deliverable — Model Development and Experiments** (worth 30% of the final grade, ESILV ML Course) on the **NASA Airfoil Self-Noise** dataset.
+
+### Important Rules for How You Help Me
+- **Comprehension Mode Only (Do NOT write the report for me):** Do NOT dump ready-to-paste report paragraphs. Explain the physical intuition, the statistical reasoning behind every number, and what each generated figure/table proves so I can write the English document in my own words.
+- **Stay Strictly in Week 3 Scope (aligned with the grading rubric):** Focus exclusively on the 4 Week 3 evaluation criteria:
+  1. **Relevance of the selected models** (including ensemble learning and an out-of-syllabus algorithm justified by a scientific reference paper),
+  2. **Experimental methodology** (domain feature engineering, ablation study, `RFECV`, and leakage-free tuning inside `GroupKFold`),
+  3. **Comparison with the Week 2 baseline** (`DecisionTree_Regularized` at `4.1199 dB` CV RMSE),
+  4. **Analysis of results** (bias-variance diagnostics, learning curves, and physical error regimes).
+  Do NOT unlock `X_test` prematurely or jump into Week 4 final presentation/synthesis tasks.
+- **Language:** Explain everything to me in **clear, everyday French** (no unnecessary academic jargon), while keeping the exact English variable names, model names, and technical terms in parentheses so I know how to write them in my English report.
+- **Ground every explanation in my actual repo:** Follow `@PROJECT_GUIDELINES.md` and `@GEMINI.md`. Inspect `src/03_feature_engineering_and_modeling.py` (and `src/04_final_evaluation_and_interpretability.py` only if needed to check the out-of-syllabus model setup), `ai_governance/AI_AUDIT.md`, and the CSV tables / PNG figures in `report/` to reference my exact numbers.
+
+### Walk Me Through the 4 Pillars of My Week 3 Document
+For each of the 4 sections below, explain: **(a) the intuition in plain words**, **(b) what my exact numbers and plots prove**, and **(c) 1 typical "What-If" oral defense question** with how to answer it simply:
+
+1. **Experimental Methodology & Aeroacoustic Feature Engineering (5 Raw vs. 12 Engineered Features):**
+   - How did replacing `np.log1p` with `np.log10` fix the Week 2 scaling issue on boundary-layer thickness (`suction_side_displacement_thickness`)?
+   - Physically, what do the engineered aeroacoustic variables represent (`Strouhal` numbers $St_c = f \cdot c / U$ and $St_{\delta^*} = f \cdot \delta^* / U$, thickness-to-chord ratio $\delta^*/c$, and Reynolds proxy $U \cdot c$)?
+   - What does the **ablation study** (comparing models trained on 5 raw features vs. 12 engineered features) and `RFECV` inside `GroupKFold(5)` prove numerically?
+   - Why must all preprocessing, feature selection, and hyperparameter tuning (`RandomizedSearchCV` / `GridSearchCV`) stay strictly inside the 84 training setups (`1,186` rows) while keeping the 22 hold-out test setups (`317` rows) locked?
+
+2. **Relevance of the Selected Model Families & Out-of-Syllabus Algorithm:**
+   - Why do ensemble methods (`HistGradientBoosting`, `RandomForest`, `ExtraTrees`) and smooth kernel/neural models (`SVR_RBF`, `MLP`) overcome the two Week 2 limitations (linear underfitting and single-tree stair-step overfitting)?
+   - How do we justify our **out-of-syllabus algorithm** (e.g., `GaussianProcessRegressor` / Matérn 5/2 ARD Kriging, or the non-course model in our pipeline) using a **scientific reference paper** (e.g., Rasmussen & Williams, 2006; Brooks, Pope & Marcolini, 1989), and why is it relevant for small, continuous wind-tunnel datasets?
+
+3. **Quantitative Comparison Against the Week 2 Baseline:**
+   - Walk me through the exact progression table from Week 2 `Dummy_Mean` (`6.83 dB` CV) and `OLS_Raw` (`4.81 dB` CV) and our Week 2 baseline `DecisionTree_Regularized` (`4.1199 dB` CV) down to our tuned Week 3 models (exact CV RMSE, MAE, $R^2$, train-validation gap, and % RMSE reduction).
+
+4. **Analysis of Results & Diagnostic Curves:**
+   - How do I read the champion learning curve (`09_learning_curve_champion.png`) to prove that variance decreased without data leakage?
+   - Why was setting `shuffle=True` inside `learning_curve()` critical to fix the sequential block-order bias in `airfoil_self_noise.dat` (as documented in `AI_AUDIT.md`)?
+   - Which aerodynamic regimes (e.g., high angles of attack / stall vs. attached flow) still generate the largest prediction errors, and why?
+
+At the end of each section, give me a **2-bullet checklist of the key ideas** I must make sure to include when I draft my Week 3 report.
